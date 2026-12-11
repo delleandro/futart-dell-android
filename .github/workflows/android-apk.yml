@@ -1,0 +1,55 @@
+name: Build FutArt Dell APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'FutArt_Dell_v1.6.zip'
+      - '.github/workflows/android-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare web app
+        run: |
+          test -f FutArt_Dell_v1.6.zip
+          mkdir -p www
+          unzip -q FutArt_Dell_v1.6.zip -d extracted
+          cp -R extracted/FutArtDell/. www/
+          test -f www/index.html
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Create Capacitor Android project
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "FutArt Dell" "com.futartdell.app" --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FutArt-Dell-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
